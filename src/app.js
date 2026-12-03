@@ -637,6 +637,7 @@ function openShare() {
   $('smsg').textContent = '';
   updateLink();
   $('linkbox').hidden = canApi;
+  $('sopen').hidden = true;
   ghState();
   share.hidden = false;
   ghList();
@@ -701,7 +702,7 @@ $('ghsave').addEventListener('click', () => {
   lsSet('ghToken', t);
   $('ghtoken').value = '';
   ghState();
-  $('smsg').textContent = 'Token uložen v tomto prohlížeči.';
+  $('smsg').textContent = 'Token uložen. Teď klikni na oranžové tlačítko Nahrát a vytvořit odkaz.';
   ghList();
 });
 $('ghforget').addEventListener('click', () => { lsSet('ghToken', ''); ghState(); $('smsg').textContent = 'Token smazán z prohlížeče.'; });
@@ -727,8 +728,11 @@ $('ghup').addEventListener('click', async () => {
     else {
       updateLink();
       $('linkbox').hidden = false;
-      try { await navigator.clipboard.writeText($('slink').value); $('smsg').textContent = 'Hotovo – odkaz je zkopírovaný, můžeš ho rovnou poslat.'; }
-      catch { $('smsg').textContent = 'Hotovo – odkaz funguje hned, zkopíruj ho.'; }
+      $('slink').value = `${baseUrl()}?k=${slug}`;
+      $('sopen').href = $('slink').value;
+      $('sopen').hidden = false;
+      try { await navigator.clipboard.writeText($('slink').value); $('smsg').textContent = `Hotovo – náhled „${slug}" je nahraný a odkaz zkopírovaný.`; }
+      catch { $('smsg').textContent = `Hotovo – náhled „${slug}" je nahraný, zkopíruj odkaz.`; }
       ghList();
     }
   } catch (e) {
@@ -751,10 +755,11 @@ async function ghList() {
       const slug = f.name.replace(/\.zip$/i, '');
       const li = document.createElement('li');
       const nm = document.createElement('span'); nm.textContent = slug; nm.className = 'gname';
-      const cp = document.createElement('button'); cp.type = 'button'; cp.textContent = 'Odkaz';
+      const cp = document.createElement('button'); cp.type = 'button'; cp.textContent = 'Kopírovat odkaz';
       cp.addEventListener('click', async () => {
         const url = `${baseUrl()}?k=${slug}`;
-        try { await navigator.clipboard.writeText(url); $('smsg').textContent = `Zkopírováno: ${url}`; } catch { $('slink').value = url; $('linkbox').hidden = false; }
+        $('slink').value = url; $('linkbox').hidden = false; $('sopen').href = url; $('sopen').hidden = false;
+        try { await navigator.clipboard.writeText(url); $('smsg').textContent = `Zkopírován odkaz na už nahraný náhled „${slug}".`; } catch { $('smsg').textContent = `Odkaz na „${slug}" je výš – zkopíruj ho.`; }
       });
       const del = document.createElement('button'); del.type = 'button'; del.textContent = 'Smazat';
       del.addEventListener('click', async () => {
