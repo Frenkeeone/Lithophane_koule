@@ -67,7 +67,15 @@ a.btn{text-decoration:none}
 .sbox input[type=text]{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#0e1014;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .steps{padding-left:20px;margin:12px 0 4px;display:grid;gap:10px;font-size:14px}
 .fn{color:var(--mute);font-size:13px;overflow-wrap:anywhere}
-.linkrow{display:flex;gap:8px}.linkrow input{flex:1}.linkrow button{flex:none}
+.linkrow{display:flex;gap:8px;margin-top:8px}
+.sbox{max-height:calc(100vh - 40px);overflow-y:auto}
+.sbox a{color:var(--acc)}
+.sbox input[type=password]{flex:1;font:inherit;font-size:16px;color:var(--ink);background:#0e1014;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+#ghlist{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px;max-height:220px;overflow-y:auto}
+#ghlist li{display:flex;gap:6px;align-items:center}
+#ghlist .gname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+#ghlist button,.small{min-height:36px;padding:6px 10px;font-size:13px}
+[hidden]{display:none!important}.linkrow input{flex:1}.linkrow button{flex:none}
 #smsg{color:var(--acc);font-size:13px}
 #cust{display:none}
 body.customer{grid-template-columns:1fr}
@@ -176,12 +184,30 @@ body.customer #hud{bottom:auto;top:50%;justify-content:center;text-align:center}
     <p class="note" style="margin-top:0">Zákazník uvidí jen kouli s nastavením a pohledem, jaké máš teď. Nastav si to tedy předem.</p>
     <label for="sname">Název náhledu</label>
     <input id="sname" type="text" autocomplete="off" spellcheck="false">
-    <ol class="steps">
-      <li><button id="ssave" class="primary" type="button">Stáhnout soubor</button> <span class="fn" id="sfile"></span></li>
-      <li>Na GitHubu otevři složku <b>nahledy</b> → Add file → Upload files a soubor tam přetáhni.</li>
-      <li>Asi po minutě funguje odkaz:</li>
-    </ol>
-    <div class="linkrow"><input id="slink" type="text" readonly><button id="scopy" type="button">Kopírovat</button></div>
+    <div id="ghbox">
+      <button id="ghup" class="primary" type="button" style="width:100%;margin-top:12px">Nahrát a vytvořit odkaz</button>
+      <div id="ghtok">
+        <p class="note">Jednorázové nastavení: aby nástroj mohl nahrávat na tvůj GitHub, potřebuje přístupový token.
+          Vytvoř ho na <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Fine-grained token</a>:
+          Repository access → <b>Only select repositories</b> → Lithophane_koule; Permissions → <b>Contents: Read and write</b>. Expiration klidně 1 rok.</p>
+        <div class="linkrow"><input id="ghtoken" type="password" placeholder="github_pat_…" autocomplete="off"><button id="ghsave" type="button">Uložit</button></div>
+        <p class="note">Token se uloží jen v tomhle prohlížeči a posílá se jen na GitHub.</p>
+      </div>
+    </div>
+    <div id="ghelse">
+      <p class="note">Nahrávat rovnou jde v nástroji na <a href="https://frenkeeone.github.io/Lithophane_koule/" target="_blank" rel="noopener">frenkeeone.github.io/Lithophane_koule</a>. Tady jen ručně:</p>
+      <ol class="steps">
+        <li><button id="ssave" class="primary" type="button">Stáhnout soubor</button> <span class="fn" id="sfile"></span></li>
+        <li>Na GitHubu otevři složku <b>nahledy</b> → Add file → Upload files a soubor tam přetáhni.</li>
+        <li>Pak funguje odkaz:</li>
+      </ol>
+    </div>
+    <div class="linkrow" id="linkbox"><input id="slink" type="text" readonly><button id="scopy" type="button">Kopírovat</button></div>
+    <div id="ghlistbox">
+      <h2>Nahrané náhledy</h2>
+      <ul id="ghlist"></ul>
+      <button id="ghforget" type="button" class="small">Zapomenout token</button>
+    </div>
     <div class="mfoot"><span id="smsg"></span><span style="flex:1"></span><button id="sclose" type="button">Zavřít</button></div>
   </div>
 </div>

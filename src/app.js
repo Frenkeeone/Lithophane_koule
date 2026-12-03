@@ -636,7 +636,10 @@ function openShare() {
   $('sname').value = `${slugify(models[current].name)}-${randTag()}`;
   $('smsg').textContent = '';
   updateLink();
+  $('linkbox').hidden = canApi;
+  ghState();
   share.hidden = false;
+  ghList();
 }
 function updateLink() {
   const slug = slugify($('sname').value);
@@ -676,6 +679,103 @@ $('ssave').addEventListener('click', async () => {
   btn.disabled = false;
 });
 
+// ---------- direct upload to GitHub (works on the github.io version) ----------
+const GH_REPO = 'Frenkeeone/Lithophane_koule';
+const GH_API = `https://api.github.com/repos/${GH_REPO}/contents/nahledy`;
+const canApi = location.hostname.endsWith('github.io') || location.hostname === 'localhost' || location.protocol === 'file:';
+const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const lsSet = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* no storage */ } };
+const ghHeaders = () => ({ Authorization: `Bearer ${lsGet('ghToken')}`, Accept: 'application/vnd.github+json' });
+const blobB64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+
+function ghState() {
+  $('ghbox').hidden = !canApi;
+  $('ghelse').hidden = canApi;
+  $('ghtok').hidden = !canApi || !!lsGet('ghToken');
+  $('ghup').hidden = !canApi || !lsGet('ghToken');
+  $('ghlistbox').hidden = !canApi || !lsGet('ghToken');
+}
+$('ghsave').addEventListener('click', () => {
+  const t = $('ghtoken').value.trim();
+  if (!t) return;
+  lsSet('ghToken', t);
+  $('ghtoken').value = '';
+  ghState();
+  $('smsg').textContent = 'Token uložen v tomto prohlížeči.';
+  ghList();
+});
+$('ghforget').addEventListener('click', () => { lsSet('ghToken', ''); ghState(); $('smsg').textContent = 'Token smazán z prohlížeče.'; });
+
+$('ghup').addEventListener('click', async () => {
+  const btn = $('ghup');
+  const slug = slugify($('sname').value);
+  btn.disabled = true;
+  $('smsg').textContent = 'Připravuji náhled…';
+  try {
+    const zip = await makeZip('koule.bin', await encodeModel(models[current]));
+    $('smsg').textContent = `Nahrávám na GitHub (${(zip.size / 1048576).toFixed(1)} MB)…`;
+    const res = await fetch(`${GH_API}/${slug}.zip`, {
+      method: 'PUT',
+      headers: { ...ghHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: `Náhled ${slug}`, content: await blobB64(zip) }),
+    });
+    if (res.status === 422) { $('smsg').textContent = 'Náhled s tímhle názvem už existuje – změň název.'; }
+    else if (res.status === 401 || res.status === 403 || res.status === 404) {
+      $('smsg').textContent = 'GitHub token nefunguje (neplatný, vypršel nebo nemá právo zapisovat). Zadej nový.';
+      lsSet('ghToken', ''); ghState();
+    } else if (!res.ok) { $('smsg').textContent = `GitHub odmítl nahrání (chyba ${res.status}).`; }
+    else {
+      updateLink();
+      $('linkbox').hidden = false;
+      try { await navigator.clipboard.writeText($('slink').value); $('smsg').textContent = 'Hotovo – odkaz je zkopírovaný, můžeš ho rovnou poslat.'; }
+      catch { $('smsg').textContent = 'Hotovo – odkaz funguje hned, zkopíruj ho.'; }
+      ghList();
+    }
+  } catch (e) {
+    console.error(e);
+    $('smsg').textContent = 'Nahrání se nepovedlo – zkontroluj připojení.';
+  }
+  btn.disabled = false;
+});
+
+async function ghList() {
+  const ul = $('ghlist');
+  if (!canApi || !lsGet('ghToken')) return;
+  ul.innerHTML = '<li class="fn">Načítám…</li>';
+  try {
+    const res = await fetch(`${GH_API}?t=${Date.now()}`, { headers: ghHeaders() });
+    const items = res.ok ? (await res.json()).filter((f) => /\.zip$/i.test(f.name)) : [];
+    ul.innerHTML = '';
+    if (!items.length) { ul.innerHTML = '<li class="fn">Zatím žádné náhledy.</li>'; return; }
+    for (const f of items) {
+      const slug = f.name.replace(/\.zip$/i, '');
+      const li = document.createElement('li');
+      const nm = document.createElement('span'); nm.textContent = slug; nm.className = 'gname';
+      const cp = document.createElement('button'); cp.type = 'button'; cp.textContent = 'Odkaz';
+      cp.addEventListener('click', async () => {
+        const url = `${baseUrl()}?k=${slug}`;
+        try { await navigator.clipboard.writeText(url); $('smsg').textContent = `Zkopírováno: ${url}`; } catch { $('slink').value = url; $('linkbox').hidden = false; }
+      });
+      const del = document.createElement('button'); del.type = 'button'; del.textContent = 'Smazat';
+      del.addEventListener('click', async () => {
+        if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Opravdu?'; return; }
+        del.disabled = true;
+        const r = await fetch(`${GH_API}/${f.name}`, {
+          method: 'DELETE', headers: { ...ghHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: `Smazán náhled ${slug}`, sha: f.sha }),
+        }).catch(() => null);
+        $('smsg').textContent = r && r.ok ? `Náhled ${slug} smazán.` : 'Smazání se nepovedlo.';
+        ghList();
+      });
+      li.append(nm, cp, del);
+      ul.appendChild(li);
+    }
+  } catch (e) {
+    console.error(e);
+    ul.innerHTML = '<li class="fn">Seznam se nepodařilo načíst.</li>';
+  }
+}
+
 // zip previews can also be opened in the tool itself (drag & drop or upload)
 async function loadPreviewFile(name, buf) {
   const { head, geom } = decodeModel(await readZip(buf));
@@ -701,7 +801,9 @@ if (key) {
   resize();
   (async () => {
     try {
-      const res = await fetch(`nahledy/${key}.zip`);
+      let res = await fetch(`nahledy/${key}.zip`).catch(() => null);
+      // a freshly uploaded preview is on GitHub before the Pages site rebuilds
+      if (!res || !res.ok) res = await fetch(`https://raw.githubusercontent.com/Frenkeeone/Lithophane_koule/main/nahledy/${key}.zip?t=${Date.now()}`);
       if (!res.ok) throw new Error('missing');
       const total = Number(res.headers.get('content-length')) || 0;
       const reader = res.body.getReader();
