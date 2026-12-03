@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Svítící koule – náhled</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm workshop tool, warm and quiet, like a lamp in a dark room
+   IDEA: a night window display – the glowing ball is the only light
+   PICTURE: the live 3D ball, filling the stage
+   COLOUR and TYPE: night #0b0c10, panel #13151b, candle amber #ffb45e; Figtree
+   LAYOUT: stage left, slim control column right; stacks under 760px */
+:root{color-scheme:dark;--bg:#0b0c10;--panel:#13151b;--line:#262a33;--ink:#eceae6;--mute:#9a9ca3;--acc:#ffb45e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Figtree,system-ui,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 330px;overflow:hidden}
+#stage{position:relative;min-height:0}
+#view{position:absolute;inset:0}
+#view canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:absolute;left:18px;bottom:14px;right:18px;display:flex;gap:16px;justify-content:space-between;color:var(--mute);font-size:13px;pointer-events:none;flex-wrap:wrap}
+#status{color:var(--ink)}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:22px 20px 28px}
+h1{font-size:22px;line-height:1.1;margin:0 0 4px;font-weight:800}
+.lead{color:var(--mute);margin:0 0 18px;font-size:14px}
+h2{font-size:13px;font-weight:600;color:var(--acc);margin:22px 0 10px}
+label{display:block;margin:10px 0 2px;font-size:14px}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.row span{color:var(--mute);font-size:13px;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px;cursor:pointer}
+.check{display:flex;align-items:center;gap:10px;margin:10px 0;cursor:pointer}
+.check input{width:18px;height:18px;accent-color:var(--acc)}
+button,.btn,select{font:inherit;font-size:14px;color:var(--ink);background:#1d2028;border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;min-height:42px}
+button:hover,.btn:hover{border-color:#3a3f4b}
+button:focus-visible,.btn:focus-within,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.6;cursor:default}
+.primary{background:var(--acc);color:#1b1205;border-color:var(--acc);font-weight:600}
+.primary:hover{border-color:#ffd29a;background:#ffc47e}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{display:flex;align-items:center;justify-content:center;text-align:center}
+.btn input{position:absolute;opacity:0;width:1px;height:1px}
+.drop{border:1.5px dashed #3a3f4b;border-radius:12px;padding:14px;text-align:center;color:var(--mute);font-size:13px;margin-top:8px}
+body.drag .drop,body.drag #stage{outline:2px dashed var(--acc);outline-offset:-8px}
+#models{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+#models li{display:flex;gap:6px}
+#models button{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#models button.on{border-color:var(--acc);color:var(--acc)}
+#models .x{flex:none;width:42px;text-align:center;padding:0}
+#empty{color:var(--mute);font-size:13px;margin:8px 0 0}
+.sws{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sw{width:42px;height:32px;padding:0;border-radius:8px;min-height:0}
+.sw.on{outline:2px solid var(--ink);outline-offset:2px}
+.note{color:var(--mute);font-size:13px;margin:8px 0 0}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.78);display:grid;place-items:center;z-index:10;padding:20px}
+#modal[hidden]{display:none}
+.mbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;max-width:min(920px,100%);max-height:100%;display:flex;flex-direction:column;gap:12px}
+#mbody img,#mbody video{display:block;max-width:100%;max-height:68vh;border-radius:8px;margin:auto}
+.mfoot{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#mmsg{color:var(--acc);font-size:13px}
+.mfoot p{flex:1 1 240px;margin:0;color:var(--mute);font-size:13px}
+a.btn{text-decoration:none}
+#share{position:fixed;inset:0;background:rgba(0,0,0,.78);display:grid;place-items:center;z-index:10;padding:20px}
+#share[hidden]{display:none}
+.sbox{width:min(520px,100%);gap:6px}
+.sbox input[type=text]{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#0e1014;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.steps{padding-left:20px;margin:12px 0 4px;display:grid;gap:10px;font-size:14px}
+.fn{color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+.linkrow{display:flex;gap:8px}.linkrow input{flex:1}.linkrow button{flex:none}
+#smsg{color:var(--acc);font-size:13px}
+#cust{display:none}
+body.customer{grid-template-columns:1fr}
+body.customer aside{display:none}
+body.customer #cust{display:contents}
+body.customer #info{display:none}
+body.customer #stage{height:100%;position:relative}
+.ctitle{position:fixed;top:18px;left:20px;right:20px;display:flex;flex-direction:column;gap:2px;pointer-events:none}
+.ctitle b{font-size:24px;font-weight:800}
+.ctitle span{color:var(--mute);font-size:14px}
+.cbar{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);display:flex;gap:10px}
+.cbar button{min-width:110px;background:rgba(29,32,40,.85)}
+#cspin[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.ctitle,.cbar,.cbrand{z-index:5}
+.cbrand{position:fixed;right:18px;bottom:14px;color:var(--mute);font-size:13px;text-decoration:none}
+body.customer #hud{bottom:auto;top:50%;justify-content:center;text-align:center}
+@media(max-width:760px){
+  body.customer{overflow:hidden}
+  body.customer #stage{height:100%;position:fixed;inset:0}
+  body{display:block;overflow:auto}
+  #stage{height:62vh;position:sticky;top:0;z-index:1}
+  aside{border-left:0;border-top:1px solid var(--line)}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section id="stage">
+  <div id="view"></div>
+  <div id="hud"><span id="status">Načítám…</span><span id="info"></span></div>
+</section>
+<aside>
+  <h1>Svítící koule</h1>
+  <p class="lead">Nahraj STL koule a uvidíš, jak bude vypadat se světlem uvnitř. Čím tenčí stěna, tím víc světla projde.</p>
+
+  <h2>Model</h2>
+  <div class="grid2">
+    <label class="btn primary">Nahrát STL<input id="file" type="file" accept=".stl,.zip" multiple></label>
+    <button id="demo" type="button">Ukázková koule</button>
+  </div>
+  <div class="drop">…nebo soubory přetáhni kamkoli do okna</div>
+  <label class="check"><input id="zup" type="checkbox" checked> STL má osu Z nahoru (běžné ze sliceru)</label>
+  <ul id="models"></ul>
+  <p id="empty">Zatím žádný model.</p>
+  <div class="grid2" style="margin-top:10px">
+    <button id="rotx" type="button">Otočit 90° (X)</button>
+    <button id="rotz" type="button">Otočit 90° (Z)</button>
+  </div>
+  <button id="flip" type="button" style="margin-top:8px;width:100%">Obrátit vzhůru nohama</button>
+
+  <h2>Světlo uvnitř</h2>
+  <label class="check"><input id="on" type="checkbox" checked> Rozsvíceno</label>
+  <div class="row"><label for="power">Jas</label><span id="powerv">3.4</span></div>
+  <input id="power" type="range" min="0.2" max="8" step="0.1" value="3.4">
+  <div class="row"><label for="lightH">Výška světla</label><span id="lightHv">ve středu</span></div>
+  <input id="lightH" type="range" min="-40" max="40" step="1" value="0">
+  <label>Barva světla</label>
+  <div class="sws">
+    <button class="sw on" type="button" data-c="#ffb469" style="background:#ffb469" title="Teplá bílá"></button>
+    <button class="sw" type="button" data-c="#ffe2bf" style="background:#ffe2bf" title="Neutrální bílá"></button>
+    <button class="sw" type="button" data-c="#dbe6ff" style="background:#dbe6ff" title="Studená bílá"></button>
+    <button class="sw" type="button" data-c="#ff7a3c" style="background:#ff7a3c" title="Svíčka"></button>
+    <input id="lcol" type="color" value="#ffb469" title="Vlastní barva">
+  </div>
+
+  <h2>Materiál</h2>
+  <div class="row"><label for="fil">Barva filamentu</label><input id="fil" type="color" value="#ffffff"></div>
+  <div class="row"><label for="k">Neprůsvitnost</label><span id="kv">běžné bílé PLA</span></div>
+  <input id="k" type="range" min="0.3" max="3" step="0.05" value="1.7">
+  <div class="row"><label for="blur">Rozptyl světla</label><span id="blurv">0.25 mm</span></div>
+  <input id="blur" type="range" min="0" max="1.5" step="0.05" value="0.25">
+
+  <h2>Scéna</h2>
+  <label for="room">Světlo v místnosti</label>
+  <input id="room" type="range" min="0" max="1" step="0.01" value="0.06">
+  <label for="glow">Záře</label>
+  <input id="glow" type="range" min="0" max="2" step="0.05" value="0.7">
+  <div class="row"><label for="bg">Pozadí</label><input id="bg" type="color" value="#07080c"></div>
+  <label class="check"><input id="spin" type="checkbox"> Pomalu otáčet</label>
+  <div class="row"><label for="quality">Detail světla</label>
+    <select id="quality"><option value="512">Rychlý</option><option value="1024" selected>Normální</option><option value="2048">Jemný</option></select></div>
+  <button id="fit" type="button" style="margin-top:10px;width:100%">Vycentrovat pohled</button>
+
+  <h2>Pro zákazníka</h2>
+  <div class="grid2">
+    <button id="snap" class="primary" type="button">Uložit obrázek</button>
+    <button id="rec" type="button">Natočit video (8 s)</button>
+  </div>
+  <button id="sharebtn" type="button" style="margin-top:8px;width:100%">Připravit odkaz pro zákazníka</button>
+  <p class="note">Simulace počítá, kolik světla projde stěnou podle její tloušťky. Odpovídá skutečnosti dobře u bílého PLA; přesný jas záleží na filamentu a žárovce.</p>
+</aside>
+
+<div id="modal" hidden>
+  <div class="mbox">
+    <div id="mbody"></div>
+    <div class="mfoot">
+      <p>Když stažení nefunguje, klikni na obrázek pravým tlačítkem → Uložit jako… (na mobilu podrž prst).</p>
+      <span id="mmsg"></span><button id="mdl" class="primary" type="button">Stáhnout</button>
+      <button id="mclose" type="button">Zavřít</button>
+    </div>
+  </div>
+</div>
+<div id="share" hidden>
+  <div class="mbox sbox">
+    <h2 style="margin-top:0">Odkaz pro zákazníka</h2>
+    <p class="note" style="margin-top:0">Zákazník uvidí jen kouli s nastavením a pohledem, jaké máš teď. Nastav si to tedy předem.</p>
+    <label for="sname">Název náhledu</label>
+    <input id="sname" type="text" autocomplete="off" spellcheck="false">
+    <ol class="steps">
+      <li><button id="ssave" class="primary" type="button">Stáhnout soubor</button> <span class="fn" id="sfile"></span></li>
+      <li>Na GitHubu otevři složku <b>nahledy</b> → Add file → Upload files a soubor tam přetáhni.</li>
+      <li>Asi po minutě funguje odkaz:</li>
+    </ol>
+    <div class="linkrow"><input id="slink" type="text" readonly><button id="scopy" type="button">Kopírovat</button></div>
+    <div class="mfoot"><span id="smsg"></span><span style="flex:1"></span><button id="sclose" type="button">Zavřít</button></div>
+  </div>
+</div>
+<div id="cust">
+  <div class="ctitle"><b>Náhled vaší koule</b><span>Táhnutím otočíte, kolečkem nebo prsty přiblížíte.</span></div>
+  <div class="cbar"><button id="clight" type="button">Zhasnout</button><button id="cspin" type="button" aria-pressed="false">Otáčet</button></div>
+  <a class="cbrand" href="https://northweave3d.cz">Frenkovy koule · northweave3d.cz</a>
+</div>
+<script>/*APP*/</script>
+</body>
+</html>
